@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Key Manager Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+    <style>
+        body { background-color: #0b0f1a; color: #e2e8f0; font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(23, 32, 53, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="max-w-5xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-white tracking-tighter">KEY MASTER <span class="text-blue-500">PRO</span></h1>
+                <p class="text-slate-400 text-sm">Panel de Control de Accesos</p>
+            </div>
+            <div id="connectionStatus" class="px-3 py-1 rounded-full bg-green-500/10 text-green-500 text-xs font-bold border border-green-500/20">
+                FIREBASE ONLINE
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass p-6 rounded-2xl shadow-xl">
+                    <h2 class="text-lg font-bold mb-4 text-blue-400">Generar Nueva Key</h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs uppercase font-bold text-slate-500 mb-1">Nombre / Cliente</label>
+                            <input type="text" id="keyName" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 focus:border-blue-500 outline-none transition" placeholder="Ej: Juan Perez">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-xs uppercase font-bold text-slate-500 mb-1">Duración (Días)</label>
+                            <input type="number" id="keyDays" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 focus:border-blue-500 outline-none transition" value="30">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs uppercase font-bold text-slate-500 mb-1">Key Code</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="keyDisplay" readonly class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-4 py-2 font-mono text-green-400" placeholder="CLICK EN GENERAR">
+                                <button onclick="generateRandomKey()" class="bg-slate-700 hover:bg-slate-600 p-2 rounded-lg transition">
+                                    🔄
+                                </button>
+                            </div>
+                        </div>
+
+                        <button onclick="saveKey()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-900/40 transition-all active:scale-95">
+                            CREAR Y ACTIVAR
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div class="glass rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+                        <h2 class="text-lg font-bold">Keys Activas</h2>
+                        <span id="keyCount" class="bg-slate-800 text-slate-300 px-2 py-1 rounded text-xs">0 Total</span>
+                    </div>
+                    
+                    <div class="overflow-x-auto custom-scroll" style="max-height: 500px;">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-900/50 text-slate-500 text-xs uppercase">
+                                <tr>
+                                    <th class="px-6 py-4">Nombre</th>
+                                    <th class="px-6 py-4">Key</th>
+                                    <th class="px-6 py-4">Expira</th>
+                                    <th class="px-6 py-4 text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="keyTableBody" class="divide-y divide-slate-800">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+          apiKey: "AIzaSyDocYp7hkcdqV0D4sIu-qsiR9ofMWMajMA",
+          authDomain: "chat-75851.firebaseapp.com",
+          projectId: "chat-75851",
+          storageBucket: "chat-75851.firebasestorage.app",
+          messagingSenderId: "615045340850",
+          appId: "1:615045340850:web:07a63fe60741d68739b3ab",
+          measurementId: "G-4JRJE1NQ47"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // --- Lógica del Sistema ---
+
+        function generateRandomKey() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            let key = "";
+            for (let i = 0; i < 12; i++) {
+                if(i > 0 && i % 4 === 0) key += "-";
+                key += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            document.getElementById("keyDisplay").value = key;
+        }
+
+        async function saveKey() {
+            const name = document.getElementById("keyName").value;
+            const days = document.getElementById("keyDays").value;
+            const code = document.getElementById("keyDisplay").value;
+
+            if(!name || !code) return alert("Rellena todos los campos");
+
+            try {
+                await db.collection("keys").add({
+                    client_name: name,
+                    key_code: code,
+                    duration_days: parseInt(days),
+                    created_at: firebase.firestore.FieldValue.serverTimestamp(),
+                    status: "active"
+                });
+                
+                // Limpiar campos
+                document.getElementById("keyName").value = "";
+                document.getElementById("keyDisplay").value = "";
+            } catch (e) { alert("Error al guardar"); }
+        }
+
+        // Escuchar cambios en tiempo real
+        db.collection("keys").orderBy("created_at", "desc").onSnapshot((snapshot) => {
+            const tbody = document.getElementById("keyTableBody");
+            document.getElementById("keyCount").innerText = snapshot.size + " Total";
+            tbody.innerHTML = "";
+
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-white/5 transition";
+                
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-white">${data.client_name}</td>
+                    <td class="px-6 py-4 font-mono text-blue-400 text-sm">${data.key_code}</td>
+                    <td class="px-6 py-4 text-slate-400 text-sm">${data.duration_days} días</td>
+                    <td class="px-6 py-4 text-right space-x-2">
+                        <button onclick="editKey('${doc.id}', '${data.client_name}')" class="text-slate-400 hover:text-white">✏️</button>
+                        <button onclick="deleteKey('${doc.id}')" class="text-red-500 hover:text-red-400">🗑️</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        });
+
+        async function deleteKey(id) {
+            if(confirm("¿Eliminar esta acceso definitivamente?")) {
+                await db.collection("keys").doc(id).delete();
+            }
+        }
+
+        async function editKey(id, oldName) {
+            const newName = prompt("Nuevo nombre para esta key:", oldName);
+            if(newName) {
+                await db.collection("keys").doc(id).update({ client_name: newName });
+            }
+        }
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
